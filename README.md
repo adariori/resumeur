@@ -21,7 +21,8 @@ propre à chaque utilisateur.
 - 🔐 **Authentification** par token (Sanctum) : inscription, connexion, déconnexion, profil.
 - ✍️ **Formulaire de résumé** : zone de texte avec **compteur de caractères** en direct.
 - 🤖 **Génération par IA** : appel à un fournisseur (Gemini ou Groq) qui renvoie un JSON
-  structuré `{ title, summary, keywords }`.
+  structuré `{ title, summary, keywords }`. Un **moteur hors-ligne** (`local`) est actif par
+  défaut : aucune clé API ni réseau requis pour faire tourner le projet.
 - 📚 **Historique paginé** : liste des résumés passés, avec détail et suppression.
 - 🧱 **États soignés** : chargement, erreur IA, texte trop long / trop court.
 - 👤 **Isolation des données** : un utilisateur ne voit ni ne modifie que ses propres résumés.
@@ -35,7 +36,7 @@ propre à chaque utilisateur.
 | Frontend        | React (Vite), React Router, Tailwind CSS                 |
 | Backend         | Laravel 12, Sanctum (mode token), Pest                   |
 | Base de données | PostgreSQL                                               |
-| IA              | Gemini ou Groq (via `AiService`, abstrait)              |
+| IA              | `local` (hors-ligne, par défaut), Gemini ou Groq (via `AiService`, abstrait) |
 | CI/CD           | GitHub Actions (Pest, Pint, TypeScript)                  |
 | Hébergement     | Prévu : Vercel (front) · Render (back) · Neon/Supabase (DB) |
 
@@ -131,8 +132,7 @@ Relation : `User hasMany Summary` · `Summary belongsTo User`.
 
 **Isolation du fournisseur IA dans un service dédié.**
 
-`app/Services/AiService.php` encapsule l'appel au fournisseur (Gemini ou Groq) derrière une
-méthode unique :
+`app/Services/AiService.php` encapsule l'appel au fournisseur IA derrière une méthode unique :
 
 ```php
 public function summarize(string $text): array
@@ -140,6 +140,10 @@ public function summarize(string $text): array
 
 - Le reste de l'application ne connaît **pas** le fournisseur : on peut passer de Gemini à
   Groq sans rien casser ailleurs.
+- **Driver hors-ligne (`local`)** : génération extractive (premières phrases = résumé, mots les
+  plus fréquents = mots-clés), **sans clé API ni appel réseau**. C'est le **mode par défaut**,
+  pour que n'importe qui puisse cloner et lancer le projet. `AI_DRIVER=gemini` (ou `groq`)
+  bascule vers un fournisseur distant, qui exige alors `AI_API_KEY`.
 - Le prompt système demande à l'IA de **répondre uniquement en JSON** :
   `{ "title": "...", "summary": "...", "keywords": ["...", "..."] }`.
 - La réponse est **parsée puis validée** avant tout enregistrement (JSON invalide →
@@ -178,9 +182,10 @@ pannes du fournisseur** (erreur 503 propre) et **testabilité** (aucun accès ex
 
 ## Tests (Pest)
 
-**15 tests** couvrant :
+**16 tests** couvrant :
 
 - Création d'un résumé **authentifié** → OK.
+- **Génération hors-ligne** réussie **sans clé API** (driver `local`, aucun appel réseau).
 - Création **refusée sans token** → 401.
 - **Validation** : texte vide refusé ; texte trop long refusé.
 - Réponse IA **simulée** avec `Http::fake()` puis **enregistrement vérifié** en base.
@@ -203,9 +208,9 @@ Lancement : `php artisan test`.
 | `DB_HOST`, `DB_PORT`           | Hôte et port de la base                       |
 | `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | Identifiants de la base            |
 | `SESSION_DRIVER`, `QUEUE_CONNECTION`, `CACHE_STORE` | Pilotes framework         |
-| `AI_DRIVER`                    | Fournisseur IA (`gemini` ou `groq`)           |
-| `AI_API_KEY`                   | Clé du fournisseur IA (secret)                |
-| `AI_API_URL`                   | URL de l'API IA                               |
+| `AI_DRIVER`                    | Moteur IA : `local` (hors-ligne, par défaut), `gemini` ou `groq` |
+| `AI_API_KEY`                   | Clé du fournisseur IA (requise seulement pour `gemini`/`groq`) |
+| `AI_API_URL`                   | URL de l'API IA (optionnelle, pour un fournisseur distant) |
 
 **Frontend** (`.env` — copié depuis `.env.example`) :
 
@@ -225,8 +230,9 @@ php artisan migrate --seed
 php artisan serve
 ```
 
-Le backend démarre sur `http://localhost:8000`. Pensez à renseigner `DB_*` et `AI_API_KEY`
-dans `.env` avant `migrate`.
+Le backend démarre sur `http://localhost:8000`. Renseignez `DB_*` dans `.env` avant `migrate`.
+`AI_API_KEY` n'est **pas nécessaire** : par défaut (`AI_DRIVER=local`) la génération fonctionne
+hors-ligne. Pour utiliser Gemini ou Groq, définissez `AI_DRIVER` et `AI_API_KEY`.
 
 ### Frontend
 
