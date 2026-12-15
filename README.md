@@ -33,7 +33,7 @@ propre à chaque utilisateur.
 | Couche          | Technologies                                             |
 | --------------- | -------------------------------------------------------- |
 | Frontend        | React (Vite), React Router, Tailwind CSS                 |
-| Backend         | Laravel 11, Sanctum (mode token), Pest                   |
+| Backend         | Laravel 12, Sanctum (mode token), Pest                   |
 | Base de données | PostgreSQL                                               |
 | IA              | Gemini ou Groq (via `AiService`, abstrait)              |
 | CI/CD           | GitHub Actions                                           |
