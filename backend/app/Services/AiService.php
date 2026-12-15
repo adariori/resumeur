@@ -23,16 +23,11 @@ class AiService
         $driver = (string) config('ai.driver');
         $apiKey = (string) config('ai.api_key');
 
-        if ($apiKey === '') {
-            throw new AiServiceException("La clé du service d'intelligence artificielle n'est pas configurée.");
-        }
-
-        $prompt = $this->buildPrompt($text);
-
         try {
             $raw = match ($driver) {
-                'groq' => $this->callGroq($prompt, $apiKey),
-                default => $this->callGemini($prompt, $apiKey),
+                'local' => $this->summarizeLocally($text),
+                'groq' => $this->callGroq($this->buildPrompt($text), $this->requireApiKey($apiKey)),
+                default => $this->callGemini($this->buildPrompt($text), $this->requireApiKey($apiKey)),
             };
         } catch (AiServiceException $exception) {
             throw $exception;
@@ -65,6 +60,106 @@ class AiService
         {$text}
         """
         PROMPT;
+    }
+
+    /**
+     * Vérifie qu'une clé API est disponible pour un fournisseur distant.
+     */
+    private function requireApiKey(string $apiKey): string
+    {
+        if ($apiKey === '') {
+            throw new AiServiceException("La clé du service d'intelligence artificielle n'est pas configurée.");
+        }
+
+        return $apiKey;
+    }
+
+    /**
+     * Génère un résumé localement, sans appel réseau (mode hors-ligne).
+     *
+     * Approche extractive : les premières phrases forment le résumé, les mots
+     * les plus fréquents forment les mots-clés. Aucune clé API n'est requise.
+     */
+    private function summarizeLocally(string $text): string
+    {
+        $clean = trim((string) preg_replace('/\s+/u', ' ', $text));
+        $sentences = $this->splitSentences($clean);
+
+        return (string) json_encode([
+            'title' => $this->buildLocalTitle($clean, $sentences),
+            'summary' => $this->buildLocalSummary($clean, $sentences),
+            'keywords' => $this->extractKeywords($clean),
+        ], JSON_UNESCAPED_UNICODE);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function splitSentences(string $text): array
+    {
+        $parts = preg_split('/(?<=[.!?…])\s+/u', $text, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+
+        return array_values(array_filter(
+            array_map('trim', $parts),
+            static fn (string $sentence): bool => $sentence !== '',
+        ));
+    }
+
+    /**
+     * @param  list<string>  $sentences
+     */
+    private function buildLocalTitle(string $text, array $sentences): string
+    {
+        $base = $sentences[0] ?? $text;
+
+        return mb_strlen($base) > 75 ? mb_substr($base, 0, 75).'…' : $base;
+    }
+
+    /**
+     * @param  list<string>  $sentences
+     */
+    private function buildLocalSummary(string $text, array $sentences): string
+    {
+        if ($sentences === []) {
+            return mb_substr($text, 0, 300);
+        }
+
+        $summary = '';
+        foreach (array_slice($sentences, 0, 3) as $sentence) {
+            if ($summary !== '' && mb_strlen($summary.' '.$sentence) > 400) {
+                break;
+            }
+            $summary = $summary === '' ? $sentence : $summary.' '.$sentence;
+        }
+
+        return trim($summary);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function extractKeywords(string $text): array
+    {
+        $stopwords = [
+            'les', 'des', 'une', 'aux', 'avec', 'pour', 'dans', 'sont', 'plus', 'mais',
+            'est', 'pas', 'que', 'qui', 'sur', 'par', 'tout', 'leur', 'vous', 'nous',
+            'elle', 'ils', 'elles', 'être', 'avoir', 'fait', 'aussi', 'cette', 'comme',
+            'entre', 'vers', 'sans', 'afin', 'donc', 'alors', 'ainsi', 'peut', 'sous',
+        ];
+
+        preg_match_all('/[\p{L}\p{N}]+/u', mb_strtolower($text), $matches);
+
+        $counts = [];
+        foreach ($matches[0] as $word) {
+            if (mb_strlen($word) < 4 || in_array($word, $stopwords, true)) {
+                continue;
+            }
+            $counts[$word] = ($counts[$word] ?? 0) + 1;
+        }
+
+        arsort($counts);
+
+        return array_values(array_slice(array_keys($counts), 0, 5));
     }
 
     /**

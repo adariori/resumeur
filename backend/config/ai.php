@@ -7,10 +7,10 @@ return [
     |--------------------------------------------------------------------------
     | Fournisseur d'intelligence artificielle
     |--------------------------------------------------------------------------
-    | driver : "gemini" (Google) ou "groq".
+    | driver : "local" (hors-ligne, sans clé), "gemini" (Google) ou "groq".
     | La clé API et l'URL ne doivent JAMAIS être commitées (voir .env).
     */
-    'driver' => env('AI_DRIVER', 'gemini'),
+    'driver' => env('AI_DRIVER', 'local'),
     'api_key' => env('AI_API_KEY'),
     'api_url' => env('AI_API_URL'),
     'timeout' => (int) env('AI_TIMEOUT', 45),
