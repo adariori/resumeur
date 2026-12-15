@@ -36,9 +36,8 @@ propre à chaque utilisateur.
 | Backend         | Laravel 12, Sanctum (mode token), Pest                   |
 | Base de données | PostgreSQL                                               |
 | IA              | Gemini ou Groq (via `AiService`, abstrait)              |
-| CI/CD           | GitHub Actions                                           |
-| Conteneurs      | Docker (image de production pour le backend)             |
-| Hébergement     | Front : Vercel · Back : Render (Docker) · DB : Neon/Supabase |
+| CI/CD           | GitHub Actions (Pest, Pint, TypeScript)                  |
+| Hébergement     | Prévu : Vercel (front) · Render (back) · Neon/Supabase (DB) |
 
 ## Architecture
 
@@ -80,10 +79,10 @@ frontend/
 │   ├── api/         # Client HTTP (fetch/axios) + endpoints
 │   ├── components/  # Composants réutilisables
 │   ├── context/     # AuthContext (token, user, login/logout)
-│   ├── hooks/       # Hooks personnalisés (useAuth, useSummaries…)
-│   ├── pages/       # Login, Register, Home, History
+│   ├── hooks/       # Hooks personnalisés (useAuth, useSummarize, useHistory…)
+│   ├── pages/       # Login, Register, Home, History, Détail
 │   ├── routes/      # Définition du Router + routes protégées
-│   └── main.jsx     # Point d'entrée
+│   └── main.tsx     # Point d'entrée
 ```
 
 Le token Sanctum est stocké côté client et injecté dans chaque requête via l'en-tête
@@ -155,28 +154,31 @@ pannes du fournisseur** (erreur 503 propre) et **testabilité** (aucun accès ex
 
 **Pages**
 
-| Page      | Rôle                                                             |
-| --------- | --------------------------------------------------------------- |
-| `Login`   | Connexion, récupère et stocke le token                          |
-| `Register`| Inscription                                                     |
-| `Home`    | Formulaire de saisie + affichage du résultat généré             |
-| `History` | Historique paginé des résumés, détail et suppression            |
+| Page            | Rôle                                                     |
+| --------------- | ------------------------------------------------------- |
+| `Login`         | Connexion, récupère et stocke le token                  |
+| `Register`      | Inscription                                             |
+| `Home`          | Formulaire de saisie + affichage du résultat généré     |
+| `History`       | Historique paginé des résumés, détail et suppression    |
+| `SummaryDetail` | Vue détaillée d'un résumé (texte source + résumé)        |
+| `NotFound`      | Page 404                                                |
 
 **Composants**
 
-| Composant      | Rôle                                                          |
-| -------------- | ------------------------------------------------------------ |
-| `TextInput`    | Zone de texte avec **compteur de caractères**                |
-| `SummaryCard`  | Carte affichant titre + résumé + mots-clés                   |
-| `KeywordBadges`| Liste de mots-clés sous forme de badges                      |
-| `Loader`       | Indicateur de chargement pendant l'appel IA                  |
+| Composant          | Rôle                                                    |
+| ------------------ | ------------------------------------------------------- |
+| `CharacterCounter` | Compteur de caractères en direct sous la zone de texte  |
+| `SummaryResult`    | Résultat généré (titre + résumé + mots-clés)            |
+| `SummaryCard`      | Carte d'un résumé dans l'historique                     |
+| `AnalyzingLoader`  | Animation pendant l'appel à l'IA                        |
+| `Spinner`          | Indicateur de chargement générique                      |
 
-**États gérés** : chargement (Loader), erreur IA (message + retry), texte trop long
+**États gérés** : chargement (AnalyzingLoader), erreur IA (message + retry), texte trop long
 (blocage + message explicite).
 
 ## Tests (Pest)
 
-Cible : **~15 tests**. Points couverts :
+**15 tests** couvrant :
 
 - Création d'un résumé **authentifié** → OK.
 - Création **refusée sans token** → 401.
@@ -238,10 +240,14 @@ le backend.
 
 ## Déploiement
 
+> ⚠️ **Déploiement prévu, pas encore en place.** Le dépôt ne contient pour l'instant ni
+> `Dockerfile` ni fichier de configuration de déploiement (`render.yaml`, `vercel.json`).
+> Le tableau ci-dessous décrit la cible.
+
 | Composant  | Plateforme        | Remarques                                                        |
 | ---------- | ----------------- | ---------------------------------------------------------------- |
 | Frontend   | **Vercel**        | Build Vite, variable `VITE_API_URL` = URL du backend déployé.    |
-| Backend    | **Render (Docker)** | Image Docker PHP, `APP_KEY`, `DB_*` et `AI_API_KEY` en variables d'env. |
+| Backend    | **Render**        | Service PHP 8.3, `APP_KEY`, `DB_*` et `AI_API_KEY` en variables d'env. |
 | Base de données | **Neon** / **Supabase** | PostgreSQL managé, chaîne de connexion PostgreSQL dans `DB_*`. |
 
 > ⚠️ **Render gratuit : le service s'endort après inactivité (premier appel 30–60 s).**
