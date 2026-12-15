@@ -1,17 +1,24 @@
 <?php
 
+declare(strict_types=1);
+
+use App\Http\Controllers\Api\AuthController;
 use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
 | API Routes — Résumeur de texte
 |--------------------------------------------------------------------------
-| Auth Sanctum commune :
-|   POST /api/register, POST /api/login, POST /api/logout, GET /api/me
-| Routes protégées (à implémenter, précédées de auth:sanctum) :
-|   POST   /api/summaries        Envoie le texte, appelle l'IA, enregistre et renvoie le résultat
-|   GET    /api/summaries        Liste paginée de l'historique
-|   GET    /api/summaries/{id}   Détail
-|   DELETE /api/summaries/{id}   Suppression
-| Rate limiting IA : throttle:10,1
+| Préfixe global « /api » appliqué automatiquement (bootstrap/app.php).
+| Authentification par token Bearer (Laravel Sanctum).
 */
+
+Route::prefix('auth')->group(function (): void {
+    Route::post('register', [AuthController::class, 'register'])->middleware('throttle:6,1');
+    Route::post('login', [AuthController::class, 'login'])->middleware('throttle:6,1');
+    Route::post('logout', [AuthController::class, 'logout'])->middleware('auth:sanctum');
+});
+
+Route::middleware('auth:sanctum')->group(function (): void {
+    Route::get('user', [AuthController::class, 'me']);
+});
