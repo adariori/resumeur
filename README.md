@@ -2,7 +2,7 @@
 
 > Collez un texte, obtenez instantanément un résumé, des mots-clés et un titre — et retrouvez tout votre historique.
 
-[![CI](https://github.com/VOTRE_USER/VOTRE_REPO/actions/workflows/ci.yml/badge.svg)](https://github.com/VOTRE_USER/VOTRE_REPO/actions)
+[![CI](https://github.com/adariori/resumeur/actions/workflows/ci.yml/badge.svg)](https://github.com/adariori/resumeur/actions)
 
 ## Objectif
 
@@ -70,7 +70,7 @@ Le **controller** valide (via un Form Request), délègue au **service**, puis r
 
 - `SummaryService` : orchestre le flux (validation métier, appel IA, parsing, persistance).
 - `AiService` : **isole le fournisseur IA** (Gemini/Groq) derrière une méthode unique
-  `generate(systemPrompt, userPrompt)`. Changer de fournisseur ne touche aucun autre code.
+  `summarize(string $text)`. Changer de fournisseur ne touche aucun autre code.
 
 ### Frontend (React)
 
@@ -110,12 +110,12 @@ Relation : `User hasMany Summary` · `Summary belongsTo User`.
 
 ### Authentification (Sanctum, mode token)
 
-| Méthode | Route            | Description                              | Auth         |
-| ------- | ---------------- | ---------------------------------------- | ------------ |
-| POST    | `/api/register`  | Inscription, renvoie un token            | Non          |
-| POST    | `/api/login`     | Connexion, renvoie un token              | Non          |
-| POST    | `/api/logout`    | Révoque le token courant                 | `auth:sanctum` |
-| GET     | `/api/me`        | Profil de l'utilisateur connecté         | `auth:sanctum` |
+| Méthode | Route                 | Description                              | Auth           |
+| ------- | --------------------- | ---------------------------------------- | -------------- |
+| POST    | `/api/auth/register`  | Inscription, renvoie un token            | Non            |
+| POST    | `/api/auth/login`     | Connexion, renvoie un token              | Non            |
+| POST    | `/api/auth/logout`    | Révoque le token courant                 | `auth:sanctum` |
+| GET     | `/api/user`           | Profil de l'utilisateur connecté         | `auth:sanctum` |
 
 ### Résumés (protégées)
 
@@ -136,7 +136,7 @@ Relation : `User hasMany Summary` · `Summary belongsTo User`.
 méthode unique :
 
 ```php
-public function generate(string $systemPrompt, string $userPrompt): array
+public function summarize(string $text): array
 ```
 
 - Le reste de l'application ne connaît **pas** le fournisseur : on peut passer de Gemini à
@@ -207,9 +207,9 @@ Lancement : `php artisan test`.
 
 **Frontend** (`.env` — copié depuis `.env.example`) :
 
-| Variable       | Description                        |
-| -------------- | ---------------------------------- |
-| `VITE_API_URL` | URL de base de l'API (`.../api`)   |
+| Variable       | Description                          |
+| -------------- | ------------------------------------ |
+| `VITE_API_URL` | URL de base du backend (`http://localhost:8000`) |
 
 ## Installation en local
 
@@ -253,8 +253,6 @@ Le seeder crée un compte de démonstration :
 | Email                | Mot de passe |
 | -------------------- | ------------ |
 | `demo@example.com`   | `password`   |
-
-Un jeu de résumés d'exemple est également inséré pour illustrer l'historique.
 
 ## À savoir expliquer en entretien
 
