@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\SummaryController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -21,4 +22,9 @@ Route::prefix('auth')->group(function (): void {
 
 Route::middleware('auth:sanctum')->group(function (): void {
     Route::get('user', [AuthController::class, 'me']);
+
+    Route::get('summaries', [SummaryController::class, 'index']);
+    Route::post('summaries', [SummaryController::class, 'store'])->middleware('throttle:10,1');
+    Route::get('summaries/{summary}', [SummaryController::class, 'show']);
+    Route::delete('summaries/{summary}', [SummaryController::class, 'destroy']);
 });
