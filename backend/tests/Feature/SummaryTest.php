@@ -36,7 +36,7 @@ function fakeAiSuccess(): void
 }
 
 beforeEach(function (): void {
-    config(['ai.api_key' => 'test-key']);
+    config(['ai.driver' => 'gemini', 'ai.api_key' => 'test-key']);
 });
 
 it('refuse la liste des résumés aux visiteurs', function (): void {
@@ -60,6 +60,26 @@ it('crée un résumé analysé par l’IA pour l’utilisateur connecté', funct
         'user_id' => $user->id,
         'title' => 'Titre généré',
     ]);
+});
+
+it('génère un résumé hors-ligne sans clé API (driver local)', function (): void {
+    config(['ai.driver' => 'local', 'ai.api_key' => '']);
+    Http::fake();
+
+    $user = User::factory()->create();
+    Sanctum::actingAs($user);
+
+    $response = $this->postJson('/api/summaries', ['text' => validText()]);
+
+    $response
+        ->assertCreated()
+        ->assertJsonStructure(['data' => ['id', 'title', 'summary', 'keywords', 'original_text', 'created_at']]);
+
+    Http::assertNothingSent();
+
+    expect($response->json('data.title'))->not->toBeEmpty();
+    expect($response->json('data.summary'))->not->toBeEmpty();
+    expect($response->json('data.keywords'))->not->toBeEmpty();
 });
 
 it('valide le texte envoyé', function (): void {
